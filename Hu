@@ -1,0 +1,145 @@
+-- BoT GUI - Wide Edition (Search Bar + REAL CHARACTER VIEWPORT)
+local player = game.Players.LocalPlayer
+local mouse = player:GetMouse()
+local camera = workspace.CurrentCamera
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+
+-- ### FLY VARIABLES ###
+local flying = false
+local flySpeed = 50
+local bodyVelocity = Instance.new("BodyVelocity")
+bodyVelocity.MaxForce = Vector3.new(1e5, 1e5, 1e5)
+local bodyGyro = Instance.new("BodyGyro")
+bodyGyro.MaxTorque = Vector3.new(1e5, 1e5, 1e5)
+local inputFlags = { forward = false, back = false, left = false, right = false, up = false, down = false }
+
+-- ### INSTANCES ###
+local MainGui = Instance.new("ScreenGui")
+MainGui.Name = "BoT_Gui_Wide_RealChar"
+MainGui.Parent = player:WaitForChild("PlayerGui")
+MainGui.ResetOnSpawn = false
+
+-- ### MAIN FRAME ###
+local MainFrame = Instance.new("Frame", MainGui)
+MainFrame.BackgroundColor3 = Color3.fromRGB(0, 0, 0); MainFrame.BorderSizePixel = 2; MainFrame.BorderColor3 = Color3.fromRGB(255, 255, 255)
+MainFrame.Active = true; MainFrame.AnchorPoint = Vector2.new(0.5, 0.5); MainFrame.Position = UDim2.new(0.5, 0, 0.5, 0); MainFrame.Size = UDim2.new(0.9, 0, 0.9, 0) 
+
+local Aspect = Instance.new("UIAspectRatioConstraint", MainFrame)
+Aspect.AspectRatio = 1.1; Aspect.AspectType = Enum.AspectType.FitWithinMaxSize
+
+-- Dragging Logic
+local dragging, dragStart, startPos
+MainFrame.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true; dragStart = input.Position; startPos = MainFrame.Position
+    end
+end)
+UserInputService.InputChanged:Connect(function(input)
+    if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+        local delta = input.Position - dragStart
+        MainFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+    end
+end)
+MainFrame.InputEnded:Connect(function(input) dragging = false end)
+
+-- Sections
+local LeftSection = Instance.new("Frame", MainFrame)
+LeftSection.Size = UDim2.new(0.3, 0, 0.85, 0); LeftSection.BackgroundTransparency = 1; LeftSection.BorderSizePixel = 1; LeftSection.BorderColor3 = Color3.fromRGB(255, 255, 255)
+
+local RightSection = Instance.new("Frame", MainFrame)
+RightSection.Position = UDim2.new(0.3, 0, 0, 0); RightSection.Size = UDim2.new(0.7, 0, 0.85, 0); RightSection.BackgroundTransparency = 1; RightSection.BorderSizePixel = 1; RightSection.BorderColor3 = Color3.fromRGB(255, 255, 255)
+
+-- ### REAL CHARACTER VIEWPORT ###
+local CharacterFrame = Instance.new("ViewportFrame", MainFrame)
+CharacterFrame.Size = UDim2.new(0.35, 0, 0.35, 0)
+CharacterFrame.Position = UDim2.new(0.62, 0, -0.32, 0) 
+CharacterFrame.BackgroundTransparency = 1
+CharacterFrame.BorderSizePixel = 0
+
+local vCamera = Instance.new("Camera")
+CharacterFrame.CurrentCamera = vCamera
+vCamera.Parent = CharacterFrame
+
+local function UpdateViewport()
+    CharacterFrame:ClearAllChildren()
+    vCamera.Parent = CharacterFrame -- Vrátíme kameru zpět
+    
+    local char = player.Character or player.CharacterAdded:Wait()
+    char.Archivable = true
+    local clone = char:Clone()
+    clone.Parent = CharacterFrame
+    
+    -- Odstranění zbytečností
+    for _, v in pairs(clone:GetDescendants()) do
+        if v:IsA("Script") or v:IsA("LocalScript") then v:Destroy() end
+    end
+    
+    local root = clone:FindFirstChild("HumanoidRootPart") or clone:FindFirstChild("Torso")
+    if root then
+        vCamera.CFrame = CFrame.new(root.Position + root.CFrame.LookVector * 5 + Vector3.new(0, 1, 0), root.Position)
+    end
+end
+task.spawn(UpdateViewport)
+player.CharacterAdded:Connect(UpdateViewport)
+
+-- Title
+local ScriptTitle = Instance.new("TextLabel", LeftSection)
+ScriptTitle.Size = UDim2.new(1, 0, 0.12, 0); ScriptTitle.Position = UDim2.new(0, 5, 0, 5); ScriptTitle.BackgroundTransparency = 1; ScriptTitle.Text = "SCRIPTS"; ScriptTitle.TextColor3 = Color3.fromRGB(255, 255, 255); ScriptTitle.TextScaled = true; ScriptTitle.Font = Enum.Font.SourceSansBold; ScriptTitle.TextXAlignment = Enum.TextXAlignment.Left
+
+-- Search Bar
+local SearchBar = Instance.new("TextBox", RightSection)
+SearchBar.Size = UDim2.new(0.96, 0, 0.12, 0); SearchBar.Position = UDim2.new(0.02, 0, 0.02, 0); SearchBar.BackgroundColor3 = Color3.fromRGB(30, 30, 30); SearchBar.TextColor3 = Color3.fromRGB(255, 255, 255); SearchBar.PlaceholderText = "Search player name..."; SearchBar.Text = ""; SearchBar.Font = Enum.Font.SourceSansItalic; SearchBar.TextScaled = true
+Instance.new("UICorner", SearchBar)
+
+local PlayerListFrame = Instance.new("ScrollingFrame", RightSection)
+PlayerListFrame.Position = UDim2.new(0.02, 0, 0.16, 0); PlayerListFrame.Size = UDim2.new(0.96, 0, 0.82, 0); PlayerListFrame.BackgroundTransparency = 1; PlayerListFrame.CanvasSize = UDim2.new(0, 0, 0, 0); PlayerListFrame.ScrollBarThickness = 3
+local ListLayout = Instance.new("UIListLayout", PlayerListFrame)
+
+-- Footer
+local Footer = Instance.new("TextLabel", MainFrame)
+Footer.Size = UDim2.new(1, 0, 0.15, 0); Footer.Position = UDim2.new(0, 0, 0.85, 0); Footer.BackgroundColor3 = Color3.fromRGB(0,0,0); Footer.BorderColor3 = Color3.fromRGB(255,255,255); Footer.Text = "Made by banORterminate"; Footer.TextColor3 = Color3.fromRGB(255,255,255); Footer.TextScaled = true; Footer.Font = Enum.Font.SourceSansItalic
+
+-- ### REST OF FUNCTIONS (Speed, Fly, ESP, etc.) ###
+local function CreateScriptBtn(name, callback)
+    local btnContainer = LeftSection:FindFirstChild("BtnGrid")
+    if not btnContainer then
+        btnContainer = Instance.new("Frame", LeftSection)
+        btnContainer.Name = "BtnGrid"; btnContainer.BackgroundTransparency = 1; btnContainer.Position = UDim2.new(0.05, 0, 0.15, 0); btnContainer.Size = UDim2.new(0.9, 0, 0.8, 0)
+        local g = Instance.new("UIGridLayout", btnContainer); g.CellSize = UDim2.new(0.46, 0, 0.22, 0); g.CellPadding = UDim2.new(0.06, 0, 0.04, 0)
+    end
+    local btn = Instance.new("TextButton", btnContainer)
+    btn.BackgroundColor3 = Color3.fromRGB(20,20,20); btn.BorderColor3 = Color3.fromRGB(255,255,255); btn.Text = name; btn.TextColor3 = Color3.fromRGB(255,255,255); btn.TextScaled = true; btn.Font = Enum.Font.SourceSansBold
+    local enabled = false
+    btn.MouseButton1Click:Connect(function()
+        enabled = not enabled
+        btn.TextColor3 = enabled and Color3.fromRGB(0, 255, 255) or Color3.fromRGB(255, 255, 255)
+        callback(enabled)
+    end)
+end
+
+local function RefreshPlayers()
+    for _, v in pairs(PlayerListFrame:GetChildren()) do if v:IsA("Frame") then v:Destroy() end end
+    local searchText = SearchBar.Text:lower()
+    for _, p in pairs(game.Players:GetPlayers()) do
+        if p == player then continue end
+        if searchText ~= "" and not p.Name:lower():find(searchText) and not p.DisplayName:lower():find(searchText) then continue end
+        local f = Instance.new("Frame", PlayerListFrame); f.Size = UDim2.new(1, 0, 0, 45); f.BackgroundTransparency = 1
+        local nl = Instance.new("TextLabel", f); nl.Size = UDim2.new(0.65, 0, 0.9, 0); nl.Text = p.DisplayName; nl.TextColor3 = Color3.fromRGB(255,255,255); nl.BackgroundTransparency = 1; nl.TextScaled = true; nl.TextXAlignment = Enum.TextXAlignment.Left
+        
+        local vb = Instance.new("TextButton", f); vb.Position = UDim2.new(0.67, 0, 0.1, 0); vb.Size = UDim2.new(0.15, 0, 0.7, 0); vb.Text = "VIEW"; vb.TextColor3 = Color3.fromRGB(255,255,255); vb.BackgroundColor3 = Color3.fromRGB(0,0,0)
+        vb.MouseButton1Click:Connect(function() if p.Character then camera.CameraSubject = p.Character.Humanoid end end)
+        
+        local tpb = Instance.new("TextButton", f); tpb.Position = UDim2.new(0.84, 0, 0.1, 0); tpb.Size = UDim2.new(0.15, 0, 0.7, 0); tpb.Text = "TP"; tpb.TextColor3 = Color3.fromRGB(255,255,255); tpb.BackgroundColor3 = Color3.fromRGB(0,0,0)
+        tpb.MouseButton1Click:Connect(function() if p.Character then player.Character.HumanoidRootPart.CFrame = p.Character.HumanoidRootPart.CFrame end end)
+    end
+end
+
+-- Zbytek tlačítek (zkráceno pro přehlednost)
+CreateScriptBtn("Fly", function(v) flying = v end)
+CreateScriptBtn("Speed Walk", function(val) _G.speedWalk = val task.spawn(function() while _G.speedWalk do player.Character.Humanoid.WalkSpeed = 100 task.wait(0.1) end player.Character.Humanoid.WalkSpeed = 16 end) end)
+CreateScriptBtn("JumpPower", function(val) _G.jumpPower = val task.spawn(function() while _G.jumpPower do player.Character.Humanoid.JumpPower = 150 task.wait(0.1) end player.Character.Humanoid.JumpPower = 50 end) end)
+
+SearchBar:GetPropertyChangedSignal("Text"):Connect(RefreshPlayers)
+RefreshPlayers()
